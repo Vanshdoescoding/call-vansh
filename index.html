@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Call Vansh</title>
+  <meta name="description" content="Call Vansh to find out what he's doing. Availability depends on the sun, the moon, and the spreadsheet.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📞</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Space Mono', 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2.5rem 1rem 1.5rem;
+      transition: background-color 0.8s, color 0.8s;
+      /* defaults overridden by JS */
+      background-color: #f0f4f8;
+      color: #2c3e50;
+    }
+
+    main { max-width: 480px; width: 100%; }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 0.72rem;
+      line-height: 1.55;
+      margin-bottom: 1.4rem;
+      transition: color 0.8s;
+    }
+
+    /* ── Scene ── */
+    .scene {
+      width: 100%;
+      height: 300px;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 0.5rem;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.10);
+    }
+
+    /* Sky layers: night (base), dusk (overlay), day (top) */
+    .sky {
+      position: absolute;
+      inset: 0;
+      transition: opacity 0.8s;
+    }
+    .sky-night {
+      background: linear-gradient(170deg, #0a0e24 0%, #152044 50%, #1f3060 100%);
+      z-index: 0;
+    }
+    .sky-dusk {
+      background: linear-gradient(170deg, #b85c3c 0%, #e0a55a 40%, #d4c298 100%);
+      z-index: 1;
+      opacity: 0;
+    }
+    .sky-day {
+      background: linear-gradient(170deg, #5ba0d6 0%, #8dc5e8 50%, #c4dff0 100%);
+      z-index: 2;
+      opacity: 0;
+    }
+
+    /* Stars */
+    .stars {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      transition: opacity 0.8s;
+    }
+    .star {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      background: #fff;
+      border-radius: 50%;
+      animation: twinkle 3s ease-in-out infinite;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
+    }
+
+    /* Sun */
+    .sun {
+      position: absolute;
+      z-index: 4;
+      width: 36px;
+      height: 36px;
+      background: #f4d35e;
+      border-radius: 50%;
+      box-shadow: 0 0 18px rgba(244, 211, 94, 0.45);
+      transition: top 0.8s, left 0.8s, opacity 0.8s;
+      animation: sunPulse 5s ease-in-out infinite;
+    }
+    @keyframes sunPulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(244,211,94,0.45); }
+      50% { box-shadow: 0 0 28px rgba(244,211,94,0.65); }
+    }
+
+    /* Moon */
+    .moon {
+      position: absolute;
+      z-index: 4;
+      width: 26px;
+      height: 26px;
+      background: #e4dcc6;
+      border-radius: 50%;
+      top: 32px;
+      right: 38px;
+      box-shadow: 0 0 10px rgba(228,220,198,0.3);
+      transition: opacity 0.8s;
+      animation: moonPulse 4s ease-in-out infinite;
+    }
+    /* Crescent shadow */
+    .moon::after {
+      content: '';
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #152044;
+      transition: background 0.8s;
+    }
+    @keyframes moonPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(228,220,198,0.3); }
+      50% { box-shadow: 0 0 16px rgba(228,220,198,0.5); }
+    }
+
+    /* Ground */
+    .ground {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 70px;
+      z-index: 5;
+      transition: background-color 0.8s;
+    }
+    .ground::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(0,0,0,0.06);
+    }
+
+    /* ── Character ── */
+    .character {
+      position: absolute;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .char-head {
+      width: 44px;
+      height: 44px;
+      background: #e4b07a;
+      border-radius: 50%;
+      position: relative;
+      z-index: 2;
+    }
+
+    .char-hair {
+      position: absolute;
+      top: -2px;
+      left: 4px;
+      right: 4px;
+      height: 20px;
+      background: #222;
+      border-radius: 16px 16px 3px 3px;
+    }
+
+    .char-eye {
+      width: 5px;
+      height: 5px;
+      background: #1a1a1a;
+      border-radius: 50%;
+      position: absolute;
+      top: 22px;
+      transition: width 0.3s, height 0.3s, top 0.3s;
+    }
+    .char-eye.left  { left: 12px; }
+    .char-eye.right { right: 12px; }
+
+    .char-mouth {
+      position: absolute;
+      bottom: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 10px;
+      height: 4px;
+      border: 0 solid transparent;
+      border-bottom: 2px solid #1a1a1a;
+      border-radius: 0 0 50% 50%;
+      transition: all 0.3s;
+    }
+
+    .char-body {
+      width: 30px;
+      height: 32px;
+      background: #6b7b8d;
+      border-radius: 4px 4px 0 0;
+      margin-top: -3px;
+      z-index: 1;
+    }
+
+    .char-legs {
+      display: flex;
+      gap: 4px;
+    }
+    .char-leg {
+      width: 11px;
+      height: 17px;
+      background: #3e3e46;
+      border-radius: 0 0 3px 3px;
+    }
+
+    .char-shadow {
+      width: 34px;
+      height: 5px;
+      background: rgba(0,0,0,0.10);
+      border-radius: 50%;
+      margin-top: 2px;
+      transition: opacity 0.8s;
+    }
+
+    /* ── Character state expressions ── */
+
+    /* Sleeping: eyes closed, flat mouth */
+    .state-sleeping .char-eye {
+      height: 2px;
+      width: 7px;
+      border-radius: 1px;
+      top: 24px;
+    }
+    .state-sleeping .char-mouth {
+      width: 8px;
+      height: 0;
+      border-radius: 0;
+    }
+
+    /* Gaming: wider grin */
+    .state-gaming .char-mouth {
+      width: 12px;
+      height: 5px;
+    }
+
+    /* Working: slightly tired eyes */
+    .state-working .char-eye {
+      height: 4px;
+      top: 23px;
+    }
+    .state-working .char-mouth {
+      width: 8px;
+      height: 0;
+      border-radius: 0;
+    }
+
+    /* Photos: wide eyes, O mouth, blush */
+    .state-photos .char-eye {
+      width: 7px;
+      height: 7px;
+      top: 20px;
+    }
+    .state-photos .char-mouth {
+      width: 6px;
+      height: 6px;
+      border: 2px solid #1a1a1a;
+      border-radius: 50%;
+    }
+    .state-photos .char-head::after {
+      content: '';
+      position: absolute;
+      bottom: 10px;
+      left: 5px;
+      right: 5px;
+      height: 5px;
+      background: rgba(230, 100, 100, 0.18);
+      border-radius: 50%;
+      z-index: 3;
+    }
+
+    /* Late night: half-open eyes */
+    .state-latenight .char-eye {
+      height: 3px;
+      top: 23px;
+    }
+    .state-latenight .char-mouth {
+      width: 6px;
+      height: 3px;
+    }
+
+    /* ── State indicators ── */
+    .state-emoji {
+      position: absolute;
+      z-index: 6;
+      font-size: 1.3rem;
+      bottom: 100px;
+      left: calc(50% + 34px);
+      transition: opacity 0.3s;
+    }
+
+    .zzz {
+      position: absolute;
+      z-index: 6;
+      bottom: 170px;
+      left: calc(50% + 22px);
+      font-size: 0.75rem;
+      letter-spacing: 3px;
+      opacity: 0;
+      transition: opacity 0.4s;
+      animation: floatZzz 2.5s ease-in-out infinite;
+    }
+    .zzz.visible { opacity: 0.55; }
+
+    @keyframes floatZzz {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    /* ── Status ── */
+    .status {
+      font-size: 0.72rem;
+      text-align: center;
+      margin-bottom: 1rem;
+      transition: color 0.8s;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      margin-bottom: 1.4rem;
+      flex-wrap: wrap;
+    }
+
+    .time-display {
+      font-size: 0.85rem;
+      font-weight: 700;
+      min-width: 76px;
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      min-width: 110px;
+      height: 5px;
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #4a6fa5;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #4a6fa5;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+
+    .btn-reset {
+      font-family: inherit;
+      font-size: 0.63rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .btn-reset:hover {
+      background: #4a6fa5;
+      color: #fff;
+      border-color: #4a6fa5;
+    }
+
+    /* ── Call Section ── */
+    .call-section {
+      text-align: center;
+      margin-bottom: 1.8rem;
+    }
+
+    .call-btn {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 10px 26px;
+      background: #4a6fa5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .call-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(74,111,165,0.3);
+    }
+    .call-btn:active { transform: translateY(0); }
+    .call-btn:disabled { opacity: 0.65; cursor: wait; }
+
+    @keyframes ring {
+      0%, 100% { transform: rotate(0deg); }
+      15% { transform: rotate(-10deg); }
+      30% { transform: rotate(10deg); }
+      45% { transform: rotate(-6deg); }
+      60% { transform: rotate(6deg); }
+      75% { transform: rotate(-2deg); }
+    }
+    .ringing { animation: ring 0.5s ease; }
+
+    .speech-bubble {
+      margin: 1rem auto 0;
+      max-width: 380px;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 0.75rem;
+      line-height: 1.6;
+      text-align: left;
+      animation: bubbleIn 0.3s ease-out;
+      transition: background-color 0.5s, border-color 0.5s;
+    }
+    @keyframes bubbleIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .call-label {
+      font-size: 0.6rem;
+      margin-bottom: 5px;
+      letter-spacing: 0.02em;
+      transition: color 0.5s;
+    }
+
+    /* ── Footer ── */
+    footer {
+      font-size: 0.6rem;
+      text-align: center;
+      padding-top: 0.6rem;
+      transition: color 0.8s, border-color 0.8s;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 500px) {
+      body { padding: 1.4rem 0.8rem 1rem; }
+      h1 { font-size: 1.25rem; }
+      .scene { height: 260px; }
+      .state-emoji { bottom: 90px; left: calc(50% + 30px); font-size: 1.1rem; }
+      .zzz { bottom: 155px; left: calc(50% + 18px); }
+      .controls { gap: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Call Vansh</h1>
+    <p class="subtitle">Availability depends heavily on the sun, the moon, and whether the spreadsheet is behaving.</p>
+
+    <div class="scene" id="scene" aria-hidden="true">
+      <div class="sky sky-night"></div>
+      <div class="sky sky-dusk" id="skyDusk"></div>
+      <div class="sky sky-day" id="skyDay"></div>
+      <div class="stars" id="stars"></div>
+      <div class="sun" id="sun"></div>
+      <div class="moon" id="moon"></div>
+
+      <div class="character">
+        <div class="char-head">
+          <div class="char-hair"></div>
+          <div class="char-eye left"></div>
+          <div class="char-eye right"></div>
+          <div class="char-mouth"></div>
+        </div>
+        <div class="char-body"></div>
+        <div class="char-legs">
+          <div class="char-leg"></div>
+          <div class="char-leg"></div>
+        </div>
+        <div class="char-shadow"></div>
+      </div>
+
+      <div class="state-emoji" id="stateEmoji"></div>
+      <div class="zzz" id="zzz">z z z</div>
+      <div class="ground" id="ground"></div>
+    </div>
+
+    <p class="status" id="status"></p>
+
+    <div class="controls">
+      <span class="time-display" id="timeDisplay"></span>
+      <input type="range" id="slider" min="0" max="23" step="1" aria-label="Select hour of day">
+      <button class="btn-reset" id="resetBtn" aria-label="Use current time">⟳ Now</button>
+    </div>
+
+    <section class="call-section">
+      <button class="call-btn" id="callBtn">📞 Call Vansh</button>
+      <div class="speech-bubble" id="bubble" hidden></div>
+    </section>
+
+    <footer>Made with one file, mild sleep deprivation, and vanilla JS.</footer>
+  </main>
+
+  <script>
+    /* ── Data ─────────────────────────────────────── */
+
+    const STATES = [
+      {
+        id: 'sleeping', hours: [5,6,7,8,9,10,11,12,13],
+        label: 'Sleeping', emoji: '💤', object: '🛏️',
+        message: 'You called before 2pm. Bold choice. Vansh is spiritually unavailable.'
+      },
+      {
+        id: 'gaming', hours: [14,15,16],
+        label: 'Playing video games', emoji: '🎮', object: '🎮',
+        message: 'Vansh picked up, but only because the match is loading.'
+      },
+      {
+        id: 'working', hours: [17,18,19,20],
+        label: 'Doing HR Director DevSoc work', emoji: '📋', object: '💻',
+        message: 'Vansh is reviewing applicants, organising chaos, and pretending the spreadsheet is under control.'
+      },
+      {
+        id: 'photos', hours: [21,22,23],
+        label: "Looking at Andy's photos", emoji: '📸', object: '📱',
+        message: "Vansh is looking at Andy's photos. For research. Obviously."
+      },
+      {
+        id: 'latenight', hours: [0,1,2,3,4],
+        label: 'Awake for no good reason', emoji: '☕', object: '☕',
+        message: 'Vansh is awake, but nobody knows if this is productivity or a side quest.'
+      }
+    ];
+
+    const PALETTE = {
+      day:   { bg: [240,244,248], text: [44,62,80],   muted: [107,123,141], ground: [107,142,78] },
+      night: { bg: [14,18,32],    text: [200,210,228], muted: [110,120,148], ground: [24,46,36]   }
+    };
+
+    /* ── DOM refs ─────────────────────────────────── */
+
+    const $ = id => document.getElementById(id);
+    const skyDay = $('skyDay'), skyDusk = $('skyDusk'), starsEl = $('stars');
+    const sunEl = $('sun'), moonEl = $('moon'), groundEl = $('ground');
+    const sceneEl = $('scene'), stateEmoji = $('stateEmoji'), zzzEl = $('zzz');
+    const statusEl = $('status'), timeDisplay = $('timeDisplay');
+    const slider = $('slider'), resetBtn = $('resetBtn');
+    const callBtn = $('callBtn'), bubble = $('bubble');
+
+    /* ── State ────────────────────────────────────── */
+
+    let selectedHour = new Date().getHours();
+    let useRealTime = true;
+
+    /* ── Stars init ───────────────────────────────── */
+
+    const starCoords = [
+      [8,10],[22,5],[45,16],[68,7],[86,20],[14,34],[55,9],[78,28],
+      [35,4],[92,13],[40,26],[62,3],[18,19],[73,12],[50,22],[30,30],[84,6]
+    ];
+    starCoords.forEach(([x, y], i) => {
+      const s = document.createElement('div');
+      s.className = 'star';
+      s.style.cssText = `left:${x}%;top:${y}%;animation-delay:${(i * 0.4) % 3}s`;
+      starsEl.appendChild(s);
+    });
+
+    /* ── Logic ────────────────────────────────────── */
+
+    function getTimeState(hour) {
+      return STATES.find(s => s.hours.includes(hour));
+    }
+
+    function getDaylight(hour) {
+      // Returns 0 (full night) to 1 (full day)
+      if (hour >= 8 && hour <= 17) return 1;
+      if (hour >= 21 || hour <= 4) return 0;
+      if (hour >= 5 && hour <= 7) return (hour - 4) / 4;   // dawn ramp
+      return 1 - (hour - 17) / 4;                           // dusk ramp
+    }
+
+    function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+    function lerpRGB(c1, c2, t) { return c1.map((v, i) => lerp(v, c2[i], t)); }
+    function rgb(arr) { return `rgb(${arr.join(',')})`; }
+    function formatHour(h) { return `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`; }
+
+    /* ── Rendering ────────────────────────────────── */
+
+    function updateScene(hour) {
+      const d = getDaylight(hour);
+      const state = getTimeState(hour);
+      const { day, night } = PALETTE;
+
+      // Sky layers
+      skyDay.style.opacity = d;
+      skyDusk.style.opacity = Math.max(0, 1 - Math.abs(d - 0.5) * 3) * 0.65;
+
+      // Stars
+      starsEl.style.opacity = Math.max(0, 1 - d * 1.6);
+
+      // Sun arc (visible roughly 6am–18pm)
+      const sunT = Math.max(0, Math.min(1, (hour - 5) / 13));
+      sunEl.style.left = `${8 + sunT * 78}%`;
+      sunEl.style.top  = `${52 - Math.sin(sunT * Math.PI) * 44}%`;
+      sunEl.style.opacity = d > 0.15 ? Math.min(1, d * 2.5) : 0;
+
+      // Moon
+      moonEl.style.opacity = d < 0.6 ? Math.min(1, (1 - d) * 2) : 0;
+      // Update crescent shadow to match current night sky colour
+      const nightSky = lerpRGB(PALETTE.night.bg, [21, 32, 68], 0.5);
+      moonEl.querySelector('::after'); // pseudo — can't style directly, rely on transition
+
+      // Ground + page colours
+      groundEl.style.backgroundColor = rgb(lerpRGB(night.ground, day.ground, d));
+      document.body.style.backgroundColor = rgb(lerpRGB(night.bg, day.bg, d));
+      document.body.style.color = rgb(lerpRGB(night.text, day.text, d));
+
+      // Muted text & UI surfaces
+      const muted = rgb(lerpRGB(night.muted, day.muted, d));
+      const cardBg = `rgba(${lerp(28,255,d)},${lerp(36,255,d)},${lerp(56,255,d)},0.65)`;
+      const border = d > 0.5 ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.09)';
+      const sliderTrack = d > 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.12)';
+
+      document.querySelectorAll('.subtitle, .status, .call-label, footer').forEach(el => el.style.color = muted);
+      bubble.style.backgroundColor = cardBg;
+      bubble.style.borderColor = border;
+      resetBtn.style.backgroundColor = cardBg;
+      resetBtn.style.borderColor = border;
+      resetBtn.style.color = rgb(lerpRGB(night.text, day.text, d));
+      slider.style.background = sliderTrack;
+      document.querySelector('footer').style.borderTopColor = border;
+
+      // Character state class
+      STATES.forEach(s => sceneEl.classList.remove('state-' + s.id));
+      sceneEl.classList.add('state-' + state.id);
+
+      // State emoji + zzz
+      stateEmoji.textContent = state.object;
+      zzzEl.classList.toggle('visible', state.id === 'sleeping');
+
+      // Character shadow (fainter at night)
+      document.querySelector('.char-shadow').style.opacity = 0.06 + d * 0.12;
+
+      // Status line
+      statusEl.textContent = `${formatHour(hour)} · ${state.label} ${state.emoji}`;
+
+      // Controls
+      timeDisplay.textContent = formatHour(hour);
+      slider.value = hour;
+
+      // Dismiss any open call bubble when time shifts
+      bubble.hidden = true;
+    }
+
+    function showCallMessage(hour) {
+      const state = getTimeState(hour);
+      bubble.innerHTML = `<p class="call-label">📞 Call connected</p><p>${state.message}</p>`;
+      bubble.hidden = false;
+      // Re-trigger entrance animation
+      bubble.style.animation = 'none';
+      void bubble.offsetHeight;
+      bubble.style.animation = '';
+    }
+
+    /* ── Events ───────────────────────────────────── */
+
+    slider.addEventListener('input', () => {
+      useRealTime = false;
+      selectedHour = parseInt(slider.value, 10);
+      updateScene(selectedHour);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      useRealTime = true;
+      selectedHour = new Date().getHours();
+      updateScene(selectedHour);
+    });
+
+    callBtn.addEventListener('click', () => {
+      callBtn.textContent = '📞 Ringing\u2026';
+      callBtn.disabled = true;
+      callBtn.classList.add('ringing');
+      setTimeout(() => {
+        callBtn.textContent = '📞 Call Vansh';
+        callBtn.disabled = false;
+        callBtn.classList.remove('ringing');
+        showCallMessage(selectedHour);
+      }, 700);
+    });
+
+    // Keep real-time ticking
+    setInterval(() => {
+      if (useRealTime) {
+        const now = new Date().getHours();
+        if (now !== selectedHour) {
+          selectedHour = now;
+          updateScene(selectedHour);
+        }
+      }
+    }, 30000);
+
+    /* ── Init ─────────────────────────────────────── */
+    updateScene(selectedHour);
+  </script>
+</body>
+</html>
